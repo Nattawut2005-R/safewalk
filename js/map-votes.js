@@ -353,37 +353,36 @@
     });
   }
 const RMUTK_BOUNDS = L.latLngBounds(
-    [13.7008, 100.5330], // มุมล่างซ้าย รอบพื้นที่ มทร.กรุงเทพ
-    [13.7187, 100.5408]  // มุมบนขวา รอบพื้นที่ มทร.กรุงเทพ
-  );
+  [13.7112, 100.5335], // ขอบล่างขยับขึ้นไม่ให้ไหลลงไปถึงถนนจันทน์
+  [13.7186, 100.5410]  // ขอบบนคลุมโซนอาคารเรียนและซอยนราธิวาสฯ 17
+);
 
-  function initMap() {
-    const mapEl = document.getElementById("map");
-    if (!mapEl || !window.L) return;
+function initMap() {
+  const mapEl = document.getElementById("map");
+  if (!mapEl || !window.L) return;
 
-    mapInstance = L.map("map", {
-      minZoom: 17,
-      maxZoom: 18,
-      maxBounds: RMUTK_BOUNDS,
-      maxBoundsViscosity: 1.0,
-    });
-    mapInstance.fitBounds(RMUTK_BOUNDS);
-    applyBasemap("osm");
+  mapInstance = L.map("map", {
+    minZoom: 16,
+    maxZoom: 19,
+    maxBounds: RMUTK_BOUNDS,
+    maxBoundsViscosity: 1.0,
+  });
+  mapInstance.fitBounds(RMUTK_BOUNDS, { padding: [8, 8] });
+  applyBasemap("osm");
 
-    markerGroup = L.layerGroup().addTo(mapInstance);
-    mapInstance.on("popupopen", (e) => {
-      state.activePopupHazardId = e.popup?.options?.hazardId ?? null;
-    });
-    mapInstance.on("popupclose", (e) => {
-      if ((e.popup?.options?.hazardId ?? null) === state.activePopupHazardId) {
-        state.activePopupHazardId = null;
-      }
-    });
+  markerGroup = L.layerGroup().addTo(mapInstance);
+  mapInstance.on("popupopen", (e) => {
+    state.activePopupHazardId = e.popup?.options?.hazardId ?? null;
+  });
+  mapInstance.on("popupclose", (e) => {
+    if ((e.popup?.options?.hazardId ?? null) === state.activePopupHazardId) {
+      state.activePopupHazardId = null;
+    }
+  });
 
-    trackUserLocation();
-    initSensorMapPoints();
-  }
-
+  trackUserLocation();
+  initSensorMapPoints();
+}
   function invalidateMapSize() {
     if (mapInstance) {
       setTimeout(() => mapInstance.invalidateSize(), 120);
