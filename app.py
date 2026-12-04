@@ -129,7 +129,12 @@ def verify_line_signature(body_bytes: bytes, signature: str) -> bool:
     return hmac.compare_digest(expected, signature)
 
 
-def send_line_messages(reply_token: str, messages: list[dict], quick_items: list[dict] | None = None) -> None:
+def send_line_messages(
+    reply_token: str,
+    messages: list[dict],
+    quick_items: list[dict] | None = None,
+    fallback_text: str | None = None,
+) -> None:
     if not reply_token or not LINE_CHANNEL_ACCESS_TOKEN or not messages:
         print("[LINE reply skipped]: missing reply_token, token, or messages")
         return
@@ -150,20 +155,19 @@ def send_line_messages(reply_token: str, messages: list[dict], quick_items: list
             timeout=10,
         )
         print("[LINE reply]:", resp.status_code, resp.text)
-        if resp.status_code >= 400 and len(cloned) > 1:
-            fallback_text = [m for m in cloned if m.get("type") == "text"]
-            if fallback_text:
-                if quick_items:
-                    fallback_text[-1]["quickReply"] = {"items": quick_items}
-                requests.post(
-                    "https://api.line.me/v2/bot/message/reply",
-                    headers={
-                        "Content-Type": "application/json",
-                        "Authorization": f"Bearer {LINE_CHANNEL_ACCESS_TOKEN}",
-                    },
-                    json={"replyToken": reply_token, "messages": fallback_text},
-                    timeout=10,
-                )
+        if resp.status_code >= 400 and fallback_text:
+            fb_msg: dict = {"type": "text", "text": fallback_text}
+            if quick_items:
+                fb_msg["quickReply"] = {"items": quick_items}
+            requests.post(
+                "https://api.line.me/v2/bot/message/reply",
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {LINE_CHANNEL_ACCESS_TOKEN}",
+                },
+                json={"replyToken": reply_token, "messages": [fb_msg]},
+                timeout=10,
+            )
     except Exception as exc:
         print("[LINE reply error]:", exc)
 
@@ -509,12 +513,12 @@ def build_smoke_status_flex(
         "contents": {
             "type": "bubble",
             "styles": {
-                "body": {"padding": "0px"},
                 "footer": {"backgroundColor": "#FFFFFF"},
             },
             "body": {
                 "type": "box",
                 "layout": "vertical",
+                "paddingAll": "0px",
                 "contents": [
                     {
                         "type": "box",
@@ -567,7 +571,7 @@ def build_smoke_status_flex(
                                     {
                                         "type": "text",
                                         "text": "MQ-2",
-                                        "size": "xxs",
+                                        "size": "xs",
                                         "weight": "bold",
                                         "color": accent,
                                         "align": "center",
@@ -641,13 +645,15 @@ def _fetch_latest_sensor_row(device_id: str) -> dict | None:
     return None
 
 
-def build_latest_smoke_reply(device_id: str = "ESP32_SAFEWALK_01") -> dict:
+def build_latest_smoke_reply(device_id: str = "ESP32_SAFEWALK_01") -> tuple[dict, str]:
     if not supabase:
-        return {"type": "text", "text": "⚠️ ยังไม่ได้ตั้งค่าการเชื่อมต่อฐานข้อมูล Supabase ครับ"}
+        msg = "⚠️ ยังไม่ได้ตั้งค่าการเชื่อมต่อฐานข้อมูล Supabase ครับ"
+        return {"type": "text", "text": msg}, msg
 
     row = _fetch_latest_sensor_row(device_id)
     if not row:
-        return {"type": "text", "text": f"ยังไม่มีข้อมูลค่าควันจากอุปกรณ์ {device_id} ครับ"}
+        msg = f"ยังไม่มีข้อมูลค่าควันจากอุปกรณ์ {device_id} ครับ"
+        return {"type": "text", "text": msg}, msg
 
     val = float(row.get("smoke_value") or 0)
     lat = row.get("latitude", DEFAULT_LAT)
@@ -655,7 +661,7 @@ def build_latest_smoke_reply(device_id: str = "ESP32_SAFEWALK_01") -> dict:
     updated_at = format_th_datetime(row.get("created_at"))
     dev_name = str(row.get("device_id") or device_id)
 
-    return build_smoke_status_flex(
+    flex_msg = build_smoke_status_flex(
         device_id=dev_name,
         val=val,
         lat=lat,
@@ -663,6 +669,14 @@ def build_latest_smoke_reply(device_id: str = "ESP32_SAFEWALK_01") -> dict:
         updated_at=updated_at,
         map_url=WEB_APP_URL,
     )
+    fallback_txt = (
+        f"📊 ค่าควันล่าสุด ({dev_name})\n"
+        f"• ค่าควัน: {val:g} (เกณฑ์เตือน {ALERT_THRESHOLD:g})\n"
+        f"• พิกัด: {lat}, {lng}\n"
+        f"• อัปเดตเมื่อ: {updated_at}\n"
+        f"🗺️ ดูบนแผนที่: {WEB_APP_URL}"
+    )
+    return flex_msg, fallback_txt
 
 
 def process_event(event: dict) -> None:
@@ -687,7 +701,6 @@ def process_event(event: dict) -> None:
 
     if msg_type == "text":
         raw_text = (msg.get("text") or "").strip()
-        normalized = raw_text.replace("🔍", "").strip()
 
         if raw_text == "ยกเลิก":
             sessions[user_id] = new_session()
@@ -707,9 +720,9 @@ def process_event(event: dict) -> None:
             )
             return
 
-        if normalized in ("เช็กควัน", "เช็คควัน", "เช็กควันตอนนี้", "เช็คควันตอนนี้", "ค่าควัน", "smoke"):
-            smoke_msg = build_latest_smoke_reply()
-            send_line_messages(reply_token, [smoke_msg], quick_items=qr_smoke_check())
+        if any(k in raw_text for k in ("เช็กควัน", "เช็คควัน", "ค่าควัน")):
+            smoke_msg, fallback_txt = build_latest_smoke_reply()
+            send_line_messages(reply_token, [smoke_msg], quick_items=qr_smoke_check(), fallback_text=fallback_txt)
             return
 
         if raw_text in ("เริ่มใหม่", "เริ่มแจ้งเหตุ", "แจ้งเหตุ"):
@@ -874,7 +887,7 @@ def webhook():
     return jsonify({"status": "ok"}), 200
 
 
-def push_line_messages(messages: list[dict]) -> None:
+def push_line_messages(messages: list[dict], fallback_text: str | None = None) -> None:
     if not LINE_CHANNEL_ACCESS_TOKEN or not messages:
         print("[LINE push skipped]: missing LINE_CHANNEL_ACCESS_TOKEN or messages")
         return
@@ -897,6 +910,21 @@ def push_line_messages(messages: list[dict]) -> None:
             timeout=10,
         )
         print("[LINE alert send]:", resp.status_code, resp.text)
+        if resp.status_code >= 400 and fallback_text:
+            fb_body = (
+                {"to": LINE_ALERT_TO, "messages": [{"type": "text", "text": fallback_text}]}
+                if LINE_ALERT_TO
+                else {"messages": [{"type": "text", "text": fallback_text}]}
+            )
+            requests.post(
+                url,
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {LINE_CHANNEL_ACCESS_TOKEN}",
+                },
+                json=fb_body,
+                timeout=10,
+            )
     except Exception as exc:
         print("[LINE alert send error]:", exc)
 
@@ -937,7 +965,14 @@ def sensor_alert():
         updated_at=updated_at,
         map_url=WEB_APP_URL,
     )
-    push_line_messages([alert_flex])
+    fallback_txt = (
+        f"⚠️ แจ้งเตือนตรวจพบควันเกินเกณฑ์!\n"
+        f"• อุปกรณ์: {device_id}\n"
+        f"• ค่าควัน: {val:g} (เกณฑ์ {ALERT_THRESHOLD:g})\n"
+        f"• พิกัด: {lat}, {lng}\n"
+        f"🗺️ ดูบนแผนที่: {WEB_APP_URL}"
+    )
+    push_line_messages([alert_flex], fallback_text=fallback_txt)
     return jsonify({"status": "ok", "alert": True}), 200
 
 
