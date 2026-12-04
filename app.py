@@ -23,7 +23,6 @@ SUPABASE_KEY = (
 
 LINE_CHANNEL_ACCESS_TOKEN = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", "")
 LINE_CHANNEL_SECRET = os.environ.get("LINE_CHANNEL_SECRET", "")
-LINE_ALERT_TO = os.environ.get("LINE_ALERT_TO", "").strip()
 
 R2_ACCOUNT_ID = os.environ.get("R2_ACCOUNT_ID", "")
 R2_ACCESS_KEY_ID = os.environ.get("R2_ACCESS_KEY_ID", "")
@@ -669,10 +668,7 @@ def ask_step_location(reply_token: str, cat_label: str) -> None:
     )
 
 
-ALERT_THRESHOLD = float(os.environ.get("SENSOR_ALERT_THRESHOLD", "400"))
-ALERT_MAX_VALUE = float(os.environ.get("SENSOR_ALERT_MAX_VALUE", "4095"))
-ALERT_COOLDOWN_SEC = int(os.environ.get("SENSOR_ALERT_COOLDOWN_SEC", "600"))
-last_alert_sent_at: dict[str, float] = {}
+SMOKE_THRESHOLD = float(os.environ.get("SENSOR_ALERT_THRESHOLD", "400"))
 
 
 def build_smoke_status_flex(
@@ -683,12 +679,12 @@ def build_smoke_status_flex(
     updated_at: str,
     map_url: str,
 ) -> dict:
-    if val >= ALERT_THRESHOLD:
+    if val >= SMOKE_THRESHOLD:
         banner_bg = "#FEE2E2"
         num_bg = "#FCA5A5"
         accent = "#991B1B"
         status_title = "เกินเกณฑ์"
-        status_sub = f"ค่าควัน >= {ALERT_THRESHOLD:g} · พิกัด {lat}, {lng}"
+        status_sub = f"ค่าควัน >= {SMOKE_THRESHOLD:g} · พิกัด {lat}, {lng}"
     elif val >= 300:
         banner_bg = "#FACC15"
         num_bg = "#EAB308"
@@ -819,117 +815,6 @@ def build_smoke_status_flex(
     }
 
 
-def build_smoke_alert_flex(
-    device_id: str,
-    val: float,
-    lat,
-    lng,
-    updated_at: str,
-    map_url: str,
-) -> dict:
-    # แยกการ์ดแจ้งเตือนควันสูงให้ต่างจากตอนกด "เช็กควัน" ปกติ
-    return {
-        "type": "flex",
-        "altText": f"แจ้งเตือนควันเกินเกณฑ์: {val:g} ({device_id})",
-        "contents": {
-            "type": "bubble",
-            "styles": {
-                "header": {"backgroundColor": "#991B1B"},
-                "body": {"backgroundColor": "#FFF5F5"},
-                "footer": {"backgroundColor": "#FFFFFF"},
-            },
-            "header": {
-                "type": "box",
-                "layout": "vertical",
-                "paddingAll": "14px",
-                "contents": [
-                    {
-                        "type": "text",
-                        "text": "แจ้งเตือนตรวจพบควันเกินเกณฑ์",
-                        "color": "#FFFFFF",
-                        "weight": "bold",
-                        "size": "md",
-                    },
-                    {
-                        "type": "text",
-                        "text": f"อุปกรณ์ {device_id} · เกณฑ์ >= {ALERT_THRESHOLD:g}",
-                        "color": "#FECACA",
-                        "size": "xs",
-                        "margin": "xs",
-                    },
-                ],
-            },
-            "body": {
-                "type": "box",
-                "layout": "vertical",
-                "paddingAll": "16px",
-                "spacing": "sm",
-                "contents": [
-                    {
-                        "type": "text",
-                        "text": f"ค่าควัน {val:g}",
-                        "color": "#DC2626",
-                        "weight": "bold",
-                        "size": "xxl",
-                    },
-                    {
-                        "type": "text",
-                        "text": f"เวลาตรวจพบ: {updated_at}",
-                        "color": "#6B7280",
-                        "size": "xs",
-                    },
-                    {
-                        "type": "separator",
-                        "margin": "md",
-                        "color": "#FECACA",
-                    },
-                    {
-                        "type": "box",
-                        "layout": "horizontal",
-                        "margin": "md",
-                        "contents": [
-                            {
-                                "type": "text",
-                                "text": "พิกัดเซนเซอร์",
-                                "color": "#6B7280",
-                                "size": "sm",
-                                "flex": 4,
-                            },
-                            {
-                                "type": "text",
-                                "text": f"{lat}, {lng}",
-                                "color": "#111827",
-                                "size": "sm",
-                                "align": "end",
-                                "wrap": True,
-                                "flex": 6,
-                            },
-                        ],
-                    },
-                ],
-            },
-            "footer": {
-                "type": "box",
-                "layout": "vertical",
-                "paddingAll": "10px",
-                "contents": [
-                    {
-                        "type": "button",
-                        "style": "primary",
-                        "color": "#DC2626",
-                        "height": "sm",
-                        "action": {
-                            "type": "uri",
-                            "label": "ดูจุดเสี่ยงบนแผนที่ SafeWalk",
-                            "uri": map_url,
-                        },
-                    }
-                ],
-            },
-        },
-    }
-
-
 def _fetch_latest_sensor_row(device_id: str) -> dict | None:
     if not supabase:
         return None
@@ -977,7 +862,7 @@ def build_latest_smoke_reply(device_id: str = "ESP32_SAFEWALK_01") -> tuple[dict
     )
     fallback_txt = (
         f"📊 ค่าควันล่าสุด ({dev_name})\n"
-        f"• ค่าควัน: {val:g} (เกณฑ์เตือน {ALERT_THRESHOLD:g})\n"
+        f"• ค่าควัน: {val:g} (เกณฑ์ {SMOKE_THRESHOLD:g})\n"
         f"• พิกัด: {lat}, {lng}\n"
         f"• อัปเดตเมื่อ: {updated_at}\n"
         f"🗺️ ดูบนแผนที่: {WEB_APP_URL}"
@@ -1196,95 +1081,6 @@ def webhook():
             print("[process_event error]:", exc)
 
     return jsonify({"status": "ok"}), 200
-
-
-def push_line_messages(messages: list[dict], fallback_text: str | None = None) -> None:
-    if not LINE_CHANNEL_ACCESS_TOKEN or not messages:
-        print("[LINE push skipped]: missing LINE_CHANNEL_ACCESS_TOKEN or messages")
-        return
-
-    if LINE_ALERT_TO:
-        url = "https://api.line.me/v2/bot/message/push"
-        body = {"to": LINE_ALERT_TO, "messages": messages[:5]}
-    else:
-        url = "https://api.line.me/v2/bot/message/broadcast"
-        body = {"messages": messages[:5]}
-
-    try:
-        resp = requests.post(
-            url,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {LINE_CHANNEL_ACCESS_TOKEN}",
-            },
-            json=body,
-            timeout=10,
-        )
-        print("[LINE alert send]:", resp.status_code, resp.text)
-        if resp.status_code >= 400 and fallback_text:
-            fb_body = (
-                {"to": LINE_ALERT_TO, "messages": [{"type": "text", "text": fallback_text}]}
-                if LINE_ALERT_TO
-                else {"messages": [{"type": "text", "text": fallback_text}]}
-            )
-            requests.post(
-                url,
-                headers={
-                    "Content-Type": "application/json",
-                    "Authorization": f"Bearer {LINE_CHANNEL_ACCESS_TOKEN}",
-                },
-                json=fb_body,
-                timeout=10,
-            )
-    except Exception as exc:
-        print("[LINE alert send error]:", exc)
-
-
-@app.post("/api/sensor-alert")
-def sensor_alert():
-    data = request.get_json(silent=True) or {}
-    record = data.get("record") if isinstance(data.get("record"), dict) else data
-
-    device_id = str(record.get("device_id") or "ESP32_SAFEWALK_01")
-    raw_val = record.get("smoke_value", 0)
-    try:
-        val = float(raw_val)
-    except (TypeError, ValueError):
-        return jsonify({"status": "ignored", "reason": "invalid smoke_value"}), 200
-
-    if val < 0 or val > ALERT_MAX_VALUE:
-        return jsonify({"status": "ignored", "reason": "out_of_range_smoke_value", "value": val}), 200
-
-    if val < ALERT_THRESHOLD:
-        return jsonify({"status": "ok", "alert": False, "value": val}), 200
-
-    now = time.time()
-    prev = last_alert_sent_at.get(device_id, 0.0)
-    if now - prev < ALERT_COOLDOWN_SEC:
-        return jsonify({"status": "ok", "alert": False, "reason": "cooldown"}), 200
-
-    last_alert_sent_at[device_id] = now
-    lat = record.get("latitude", DEFAULT_LAT)
-    lng = record.get("longitude", DEFAULT_LNG)
-    updated_at = format_th_datetime(record.get("created_at"))
-
-    alert_flex = build_smoke_alert_flex(
-        device_id=device_id,
-        val=val,
-        lat=lat,
-        lng=lng,
-        updated_at=updated_at,
-        map_url=WEB_APP_URL,
-    )
-    fallback_txt = (
-        f"🚨 แจ้งเตือนตรวจพบควันเกินเกณฑ์!\n"
-        f"• อุปกรณ์: {device_id}\n"
-        f"• ค่าควัน: {val:g} (เกณฑ์ {ALERT_THRESHOLD:g})\n"
-        f"• พิกัด: {lat}, {lng}\n"
-        f"🗺️ ดูบนแผนที่: {WEB_APP_URL}"
-    )
-    push_line_messages([alert_flex], fallback_text=fallback_txt)
-    return jsonify({"status": "ok", "alert": True}), 200
 
 
 if __name__ == "__main__":
