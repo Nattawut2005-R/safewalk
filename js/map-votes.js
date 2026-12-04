@@ -352,12 +352,22 @@
       btn.classList.toggle("active", btn.dataset.basemap === currentBasemapKey);
     });
   }
+const RMUTK_BOUNDS = L.latLngBounds(
+    [13.7085, 100.5305], // มุมล่างซ้าย รอบพื้นที่ มทร.กรุงเทพ
+    [13.7195, 100.5435]  // มุมบนขวา รอบพื้นที่ มทร.กรุงเทพ
+  );
 
   function initMap() {
     const mapEl = document.getElementById("map");
     if (!mapEl || !window.L) return;
 
-    mapInstance = L.map("map").setView([13.7138, 100.5364], 16);
+    mapInstance = L.map("map", {
+      minZoom: 16,
+      maxZoom: 19,
+      maxBounds: RMUTK_BOUNDS,
+      maxBoundsViscosity: 1.0,
+    });
+    mapInstance.fitBounds(RMUTK_BOUNDS);
     applyBasemap("osm");
 
     markerGroup = L.layerGroup().addTo(mapInstance);
