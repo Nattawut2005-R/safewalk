@@ -23,6 +23,7 @@ SUPABASE_KEY = (
 
 LINE_CHANNEL_ACCESS_TOKEN = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", "")
 LINE_CHANNEL_SECRET = os.environ.get("LINE_CHANNEL_SECRET", "")
+LINE_ALERT_TO = os.environ.get("LINE_ALERT_TO", "").strip()
 
 R2_ACCOUNT_ID = os.environ.get("R2_ACCOUNT_ID", "")
 R2_ACCESS_KEY_ID = os.environ.get("R2_ACCESS_KEY_ID", "")
@@ -75,12 +76,6 @@ if R2_ACCOUNT_ID and R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY:
         region_name="auto",
     )
 
-# ลำดับ step ต่อ user_id:
-# 1. "step_photo"    -> รอรูป หรือ กดไม่แนบรูป
-# 2. "step_category" -> รอเลือกเหตุการณ์ (ควันบุหรี่ / ไฟทางดับ / กีดขวาง / อื่นๆ)
-# 3. "step_location" -> รอกดปุ่มปักหมุด Location (หรือพิมพ์รายละเอียดเพิ่มก่อนปักหมุด)
-# 4. "tracking"      -> รอกรอกรหัสติดตามเรื่อง (เช่น RMUTK-33C526)
-# 5. "done"          -> ปักหมุดและขอบคุณเรียบร้อย (เริ่มรอบใหม่เมื่อทักมาอีกครั้ง)
 sessions: dict[str, dict] = {}
 
 
@@ -107,7 +102,7 @@ def get_session(user_id: str) -> dict:
 
 def format_th_datetime(iso_str: str | None) -> str:
     if not iso_str:
-        return "-"
+        return datetime.now(TH_TZ).strftime("%d/%m/%Y %H:%M น.")
     try:
         dt = datetime.fromisoformat(str(iso_str).replace("Z", "+00:00")).astimezone(TH_TZ)
         return dt.strftime("%d/%m/%Y %H:%M น.")
@@ -136,6 +131,7 @@ def verify_line_signature(body_bytes: bytes, signature: str) -> bool:
 
 def send_line_messages(reply_token: str, messages: list[dict], quick_items: list[dict] | None = None) -> None:
     if not reply_token or not LINE_CHANNEL_ACCESS_TOKEN or not messages:
+        print("[LINE reply skipped]: missing reply_token, token, or messages")
         return
     cloned = [dict(m) for m in messages[:5]]
     if quick_items:
@@ -153,8 +149,21 @@ def send_line_messages(reply_token: str, messages: list[dict], quick_items: list
             },
             timeout=10,
         )
-        if resp.status_code >= 400:
-            print("[LINE reply HTTP error]:", resp.status_code, resp.text)
+        print("[LINE reply]:", resp.status_code, resp.text)
+        if resp.status_code >= 400 and len(cloned) > 1:
+            fallback_text = [m for m in cloned if m.get("type") == "text"]
+            if fallback_text:
+                if quick_items:
+                    fallback_text[-1]["quickReply"] = {"items": quick_items}
+                requests.post(
+                    "https://api.line.me/v2/bot/message/reply",
+                    headers={
+                        "Content-Type": "application/json",
+                        "Authorization": f"Bearer {LINE_CHANNEL_ACCESS_TOKEN}",
+                    },
+                    json={"replyToken": reply_token, "messages": fallback_text},
+                    timeout=10,
+                )
     except Exception as exc:
         print("[LINE reply error]:", exc)
 
@@ -292,7 +301,6 @@ def build_report_success_flex(
     }
 
 
-# --- Quick Reply แยกตามแต่ละขั้น ---
 def qr_photo() -> list[dict]:
     return [
         {"type": "action", "action": {"type": "camera", "label": "ถ่ายรูป"}},
@@ -612,41 +620,49 @@ def build_smoke_status_flex(
     }
 
 
+def _fetch_latest_sensor_row(device_id: str) -> dict | None:
+    if not supabase:
+        return None
+    for order_col in ("created_at", "id"):
+        try:
+            res = (
+                supabase.table("sensor_readings")
+                .select("*")
+                .eq("device_id", device_id)
+                .order(order_col, desc=True)
+                .limit(1)
+                .execute()
+            )
+            rows = res.data or []
+            if rows:
+                return rows[0]
+        except Exception as exc:
+            print(f"[_fetch_latest_sensor_row order={order_col} error]:", exc)
+    return None
+
+
 def build_latest_smoke_reply(device_id: str = "ESP32_SAFEWALK_01") -> dict:
     if not supabase:
         return {"type": "text", "text": "⚠️ ยังไม่ได้ตั้งค่าการเชื่อมต่อฐานข้อมูล Supabase ครับ"}
 
-    try:
-        res = (
-            supabase.table("sensor_readings")
-            .select("*")
-            .eq("device_id", device_id)
-            .order("id", desc=True)
-            .limit(1)
-            .execute()
-        )
-        rows = res.data or []
-        if not rows:
-            return {"type": "text", "text": f"ยังไม่มีข้อมูลค่าควันจากอุปกรณ์ {device_id} ครับ"}
+    row = _fetch_latest_sensor_row(device_id)
+    if not row:
+        return {"type": "text", "text": f"ยังไม่มีข้อมูลค่าควันจากอุปกรณ์ {device_id} ครับ"}
 
-        row = rows[0]
-        val = float(row.get("smoke_value") or 0)
-        lat = row.get("latitude", DEFAULT_LAT)
-        lng = row.get("longitude", DEFAULT_LNG)
-        updated_at = format_th_datetime(row.get("created_at"))
-        dev_name = str(row.get("device_id") or device_id)
+    val = float(row.get("smoke_value") or 0)
+    lat = row.get("latitude", DEFAULT_LAT)
+    lng = row.get("longitude", DEFAULT_LNG)
+    updated_at = format_th_datetime(row.get("created_at"))
+    dev_name = str(row.get("device_id") or device_id)
 
-        return build_smoke_status_flex(
-            device_id=dev_name,
-            val=val,
-            lat=lat,
-            lng=lng,
-            updated_at=updated_at,
-            map_url=WEB_APP_URL,
-        )
-    except Exception as exc:
-        print("[build_latest_smoke_reply error]:", exc)
-        return {"type": "text", "text": "❌ ดึงข้อมูลค่าควันล่าสุดไม่สำเร็จครับ"}
+    return build_smoke_status_flex(
+        device_id=dev_name,
+        val=val,
+        lat=lat,
+        lng=lng,
+        updated_at=updated_at,
+        map_url=WEB_APP_URL,
+    )
 
 
 def process_event(event: dict) -> None:
@@ -671,6 +687,7 @@ def process_event(event: dict) -> None:
 
     if msg_type == "text":
         raw_text = (msg.get("text") or "").strip()
+        normalized = raw_text.replace("🔍", "").strip()
 
         if raw_text == "ยกเลิก":
             sessions[user_id] = new_session()
@@ -690,7 +707,7 @@ def process_event(event: dict) -> None:
             )
             return
 
-        if raw_text in ("เช็กควัน", "เช็คควัน", "ค่าควัน", "smoke"):
+        if normalized in ("เช็กควัน", "เช็คควัน", "เช็กควันตอนนี้", "เช็คควันตอนนี้", "ค่าควัน", "smoke"):
             smoke_msg = build_latest_smoke_reply()
             send_line_messages(reply_token, [smoke_msg], quick_items=qr_smoke_check())
             return
@@ -706,9 +723,6 @@ def process_event(event: dict) -> None:
 
     step = sess.get("step")
 
-    # ==========================================
-    # โหมดติดตามเรื่อง: กรอกรหัสแล้วแสดงขั้นสถานะ
-    # ==========================================
     if step == "tracking":
         if msg_type == "text":
             code_text = (msg.get("text") or "").strip()
@@ -724,9 +738,6 @@ def process_event(event: dict) -> None:
         )
         return
 
-    # ==========================================
-    # ขั้นที่ 1: รอรูปภาพ หรือ ไม่แนบรูป -> ไปขั้นเลือกเหตุการณ์
-    # ==========================================
     if step == "step_photo":
         if msg_type == "image":
             try:
@@ -752,9 +763,6 @@ def process_event(event: dict) -> None:
         ask_step_photo(reply_token)
         return
 
-    # ==========================================
-    # ขั้นที่ 2: รอเลือกเหตุการณ์ -> ไปขั้นปักหมุด Location
-    # ==========================================
     if step == "step_category":
         if msg_type == "text":
             text = (msg.get("text") or "").strip()
@@ -773,9 +781,6 @@ def process_event(event: dict) -> None:
         )
         return
 
-    # ==========================================
-    # ขั้นที่ 3: รอปักหมุด Location -> บันทึก & ส่งกล่องแจ้งเหตุสำเร็จ
-    # ==========================================
     if step == "step_location":
         if msg_type == "location":
             sess["lat"] = msg.get("latitude", DEFAULT_LAT)
@@ -869,27 +874,31 @@ def webhook():
     return jsonify({"status": "ok"}), 200
 
 
-def push_line_alert(text: str) -> None:
-    if not LINE_CHANNEL_ACCESS_TOKEN:
-        print("[LINE broadcast skipped]: missing LINE_CHANNEL_ACCESS_TOKEN")
+def push_line_messages(messages: list[dict]) -> None:
+    if not LINE_CHANNEL_ACCESS_TOKEN or not messages:
+        print("[LINE push skipped]: missing LINE_CHANNEL_ACCESS_TOKEN or messages")
         return
+
+    if LINE_ALERT_TO:
+        url = "https://api.line.me/v2/bot/message/push"
+        body = {"to": LINE_ALERT_TO, "messages": messages[:5]}
+    else:
+        url = "https://api.line.me/v2/bot/message/broadcast"
+        body = {"messages": messages[:5]}
+
     try:
         resp = requests.post(
-            "https://api.line.me/v2/bot/message/broadcast",
+            url,
             headers={
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {LINE_CHANNEL_ACCESS_TOKEN}",
             },
-            json={
-                "messages": [{"type": "text", "text": text}],
-            },
+            json=body,
             timeout=10,
         )
-        print("[LINE broadcast]:", resp.status_code, resp.text)
-        if resp.status_code >= 400:
-            print("[LINE broadcast HTTP error]:", resp.status_code, resp.text)
+        print("[LINE alert send]:", resp.status_code, resp.text)
     except Exception as exc:
-        print("[LINE broadcast error]:", exc)
+        print("[LINE alert send error]:", exc)
 
 
 @app.post("/api/sensor-alert")
@@ -918,14 +927,17 @@ def sensor_alert():
     last_alert_sent_at[device_id] = now
     lat = record.get("latitude", DEFAULT_LAT)
     lng = record.get("longitude", DEFAULT_LNG)
+    updated_at = format_th_datetime(record.get("created_at"))
 
-    push_line_alert(
-        f"⚠️ แจ้งเตือนตรวจพบควันเกินเกณฑ์!\n"
-        f"• อุปกรณ์: {device_id}\n"
-        f"• ค่าควัน: {val:g} (เกณฑ์ {ALERT_THRESHOLD:g})\n"
-        f"• พิกัด: {lat}, {lng}\n"
-        f"🗺️ ดูบนแผนที่: {WEB_APP_URL}"
+    alert_flex = build_smoke_status_flex(
+        device_id=device_id,
+        val=val,
+        lat=lat,
+        lng=lng,
+        updated_at=updated_at,
+        map_url=WEB_APP_URL,
     )
+    push_line_messages([alert_flex])
     return jsonify({"status": "ok", "alert": True}), 200
 
 
