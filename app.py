@@ -871,11 +871,11 @@ def webhook():
 
 def push_line_alert(text: str) -> None:
     if not LINE_CHANNEL_ACCESS_TOKEN:
-        print("[LINE push skipped]: missing LINE_CHANNEL_ACCESS_TOKEN")
+        print("[LINE broadcast skipped]: missing LINE_CHANNEL_ACCESS_TOKEN")
         return
     try:
         resp = requests.post(
-            "https://api.line.me/v2/bot/message/push",
+            "https://api.line.me/v2/bot/message/broadcast",
             headers={
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {LINE_CHANNEL_ACCESS_TOKEN}",
@@ -885,11 +885,11 @@ def push_line_alert(text: str) -> None:
             },
             timeout=10,
         )
-        print("[LINE push]:", resp.status_code, resp.text)
+        print("[LINE broadcast]:", resp.status_code, resp.text)
         if resp.status_code >= 400:
-            print("[LINE push HTTP error]:", resp.status_code, resp.text)
+            print("[LINE broadcast HTTP error]:", resp.status_code, resp.text)
     except Exception as exc:
-        print("[LINE push error]:", exc)
+        print("[LINE broadcast error]:", exc)
 
 
 @app.post("/api/sensor-alert")
