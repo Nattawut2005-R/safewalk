@@ -353,8 +353,8 @@
     });
   }
 const RMUTK_BOUNDS = L.latLngBounds(
-    [13.7085, 100.5305], // มุมล่างซ้าย รอบพื้นที่ มทร.กรุงเทพ
-    [13.7195, 100.5435]  // มุมบนขวา รอบพื้นที่ มทร.กรุงเทพ
+    [13.7105, 100.5330], // มุมล่างซ้าย รอบพื้นที่ มทร.กรุงเทพ
+    [13.7175, 100.5405]  // มุมบนขวา รอบพื้นที่ มทร.กรุงเทพ
   );
 
   function initMap() {
@@ -362,8 +362,8 @@ const RMUTK_BOUNDS = L.latLngBounds(
     if (!mapEl || !window.L) return;
 
     mapInstance = L.map("map", {
-      minZoom: 16,
-      maxZoom: 19,
+      minZoom: 17,
+      maxZoom: 18,
       maxBounds: RMUTK_BOUNDS,
       maxBoundsViscosity: 1.0,
     });
