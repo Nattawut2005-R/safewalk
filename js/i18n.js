@@ -39,7 +39,6 @@
       guide_line_add: "แอดไลน์ @970rwiqv",
       guide_line_steps: "วิธีแจ้งเหตุ: แอดไลน์ @970rwiqv → กดหรือพิมพ์ แจ้งเหตุ → แนบรูปภาพ (หรือกดข้าม) → เลือกหมวดหมู่ → ส่งตำแหน่งที่ตั้ง → รอรับรหัสอ้างอิงเพื่อดูหมุดบนแผนที่",
       guide_map_title: "วิธีใช้งานหน้าแผนที่และรายการ",
-<<<<<<< HEAD
       smoke_tier_title: "ระดับสีค่าควันจากเซนเซอร์",
       smoke_green_label: "🟢 เขียว",
       smoke_green_sub: "ปกติ",
@@ -53,8 +52,6 @@
       pin_green_desc: "● หมุดสีเขียว: แก้ไขแล้ว",
       pin_blue_desc: "● จุดสีน้ำเงิน: ตำแหน่งของคุณ",
       guide_map_tip: "กดที่หมุดบนแผนที่เพื่อดูเวลาที่แจ้ง โหวตสถานะ หรือกดที่รูปภาพเพื่อขยายดูเต็มจอได้",
-=======
->>>>>>> 0357dfad08b0f7eef5f30524bee19d9156c4d1e8
       guide_map_desc: "• หมุดสีแดง คือจุดเสี่ยงที่กำลังดำเนินการ / หมุดสีเขียว คือรายการที่แก้ไขแล้ว / จุดสีน้ำเงิน คือตำแหน่งปัจจุบันของคุณ • กดที่หมุดบนแผนที่เพื่อดูเวลาที่แจ้ง โหวต แก้ไขแล้ว หรือ ยังไม่แก้ไข ได้ • กดที่รูปภาพในการ์ดหรือบนแผนที่เพื่อขยายดูรูปเต็มจอได้",
       guide_emergency_title: "เบอร์สายด่วนกรณีฉุกเฉิน",
       em_191: "เหตุด่วนเหตุร้าย",
@@ -92,7 +89,6 @@
       guide_line_add: "Add LINE @970rwiqv",
       guide_line_steps: "How to report: Add LINE @970rwiqv → Tap/type แจ้งเหตุ → Attach photo (or skip) → Select category → Share location → Receive tracking ID.",
       guide_map_title: "How to Use Map & Reports",
-<<<<<<< HEAD
       smoke_tier_title: "Smoke Sensor Color Levels",
       smoke_green_label: "🟢 Green",
       smoke_green_sub: "Normal",
@@ -106,8 +102,6 @@
       pin_green_desc: "● Green pin: Resolved",
       pin_blue_desc: "● Blue dot: Your Location",
       guide_map_tip: "Tap a pin on the map to view report time, vote on status, or tap an image to view full screen.",
-=======
->>>>>>> 0357dfad08b0f7eef5f30524bee19d9156c4d1e8
       guide_map_desc: "• Red pins are active hazards / Green pins are resolved / Blue dot is your location • Tap any pin to view report time and vote Resolved or Unresolved • Tap photos to view full-screen.",
       guide_emergency_title: "Emergency Hotlines",
       em_191: "Police / Emergency",
@@ -145,7 +139,6 @@
       guide_line_add: "添加好友 @970rwiqv",
       guide_line_steps: "上报步骤：添加 @970rwiqv → 发送“แจ้งเหตุ” → 上传照片（或跳过） → 选择类别 → 发送位置 → 获取追踪编号。",
       guide_map_title: "地图与列表使用说明",
-<<<<<<< HEAD
       smoke_tier_title: "传感器烟雾颜色等级",
       smoke_green_label: "🟢 绿色",
       smoke_green_sub: "正常",
@@ -159,8 +152,6 @@
       pin_green_desc: "● 绿色标记：已解决",
       pin_blue_desc: "● 蓝色圆点：您的位置",
       guide_map_tip: "点击地图上的标记可查看上报时间、投票状态，或点击图片全屏查看。",
-=======
->>>>>>> 0357dfad08b0f7eef5f30524bee19d9156c4d1e8
       guide_map_desc: "• 红色标记为处理中的隐患 / 绿色标记为已解决 / 蓝点为您的当前位置 • 点击标记可查看上报时间并投票确认是否已解决 • 点击图片可全屏放大查看。",
       guide_emergency_title: "紧急求助电话",
       em_191: "报警电话",
@@ -205,15 +196,10 @@
 
     const themeTextEl = document.getElementById("themeToggleText");
     if (themeTextEl) {
-<<<<<<< HEAD
       const isDarkMode =
         document.body.classList.contains("dark-mode") ||
         document.documentElement.getAttribute("data-theme") === "dark";
       themeTextEl.textContent = t(isDarkMode ? "theme_light" : "theme_dark");
-=======
-      const isLight = document.documentElement.getAttribute("data-theme") === "light";
-      themeTextEl.textContent = t(isLight ? "theme_light" : "theme_dark");
->>>>>>> 0357dfad08b0f7eef5f30524bee19d9156c4d1e8
     }
 
     window.dispatchEvent(new CustomEvent("safewalk:langchange", { detail: { lang } }));
