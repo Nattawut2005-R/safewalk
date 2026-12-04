@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RMUTK SafeWalk — แผนที่ทางเดินปลอดภัย มทร.กรุงเทพ</title>
+  <link rel="icon" type="image/jpeg" href="safewalk-logo.jpg" />
+  <link rel="apple-touch-icon" href="safewalk-logo.jpg" />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="eiei.css" />
+  <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  <script>
+    // เกณฑ์ค่าควัน 3 ระดับ: เขียว (<300), เหลือง (300-399), แดง (>=400)
+    window.RMUTK_SMOKE_THRESHOLDS = {
+      YELLOW_MIN: 300,
+      RED_MIN: 400
+    };
+
+    window.getSmokeTier3Level = function (smokeValue) {
+      const val = Number(smokeValue);
+      if (smokeValue === null || smokeValue === undefined || Number.isNaN(val)) {
+        return {
+          key: "unknown",
+          labelTh: "รอข้อมูล",
+          labelEn: "Waiting",
+          color: "#6B7280",
+          bg: "rgba(107, 114, 128, 0.14)"
+        };
+      }
+      if (val >= window.RMUTK_SMOKE_THRESHOLDS.RED_MIN) {
+        return {
+          key: "red",
+          labelTh: "แดง • เกินเกณฑ์",
+          labelEn: "RED • Danger",
+          color: "#DC2626",
+          bg: "rgba(220, 38, 38, 0.14)"
+        };
+      }
+      if (val >= window.RMUTK_SMOKE_THRESHOLDS.YELLOW_MIN) {
+        return {
+          key: "yellow",
+          labelTh: "เหลือง • เฝ้าระวัง",
+          labelEn: "YELLOW • Warning",
+          color: "#D97706",
+          bg: "rgba(217, 119, 6, 0.16)"
+        };
+      }
+      return {
+        key: "green",
+        labelTh: "เขียว • ปกติ",
+        labelEn: "GREEN • Normal",
+        color: "#16A34A",
+        bg: "rgba(22, 163, 74, 0.14)"
+      };
+    };
+  </script>
+</head>
+<body>
+  <div class="container">
+   <div class="header-card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <div class="brand-left" style="display:flex;align-items:center;min-width:0;flex:1 1 auto;">
+        <div class="brand-logo">
+          <img src="safewalk-logo.jpg" alt="RMUTK SafeWalk" />
+        </div>
+        <div style="min-width:0;">
+          <div class="brand-title">RMUTK SafeWalk</div>
+          <div class="brand-sub" data-i18n="brand_sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">มทร.กรุงเทพ · โหมดติดตามสถานะ</div>
+        </div>
+      </div>
+
+      <div class="header-actions-stack" style="display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:6px;margin-left:auto;flex-shrink:0;">
+        <div id="langDropdown" class="lang-dropdown" style="position:relative;">
+          <button
+            id="langToggleBtn"
+            class="pill-btn lang-toggle-btn"
+            type="button"
+            aria-label="Change language"
+            style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;"
+          >
+            <span id="langCurrentFlag" class="flag-badge flag-th" aria-hidden="true"></span>
+            <span id="langCurrentLabel">ไทย</span>
+            <iconify-icon icon="lucide:chevron-down" width="14"></iconify-icon>
+          </button>
+
+          <div id="langMenu" class="lang-menu hidden" role="menu">
+            <button class="lang-option" type="button" data-lang="th">
+              <span class="flag-badge flag-th" aria-hidden="true"></span>
+              <span>ไทย</span>
+            </button>
+          <button class="lang-option" type="button" data-lang="en">
+              <svg width="18" height="12" viewBox="0 0 60 30" aria-hidden="true" style="border-radius:2px;flex-shrink:0;box-shadow:0 0 0 1px rgba(0,0,0,0.12);">
+                <clipPath id="uk-clip-opt"><path d="M0,0 v30 h60 v-30 z"/></clipPath>
+                <clipPath id="uk-diag-opt"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath>
+                <g clip-path="url(#uk-clip-opt)">
+                  <path d="M0,0 v30 h60 v-30 z" fill="#012169"/>
+                  <path d="M0,0 L60,30 M60,0 L0,30" stroke="#ffffff" stroke-width="6"/>
+                  <path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#uk-diag-opt)" stroke="#C8102E" stroke-width="4"/>
+                  <path d="M30,0 v30 M0,15 h60" stroke="#ffffff" stroke-width="10"/>
+                  <path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/>
+                </g>
+              </svg>
+              <span>English</span>
+            </button>
+            <button class="lang-option" type="button" data-lang="zh">
+              <span class="flag-badge flag-zh" aria-hidden="true"></span>
+              <span>中文</span>
+            </button>
+          </div>
+        </div>
+
+        <button id="themeToggleBtn" class="pill-btn" type="button" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;">
+          <iconify-icon id="themeToggleIcon" icon="lucide:moon" width="15"></iconify-icon>
+          <span id="themeToggleText" data-i18n="theme_dark">โหมดกลางคืน</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="nav-tabs">
+      <button id="tabMapBtn" class="nav-tab active" type="button">
+        <iconify-icon icon="lucide:map" width="15"></iconify-icon>
+        <span data-i18n="tab_map">แผนที่</span>
+      </button>
+      <button id="tabListBtn" class="nav-tab" type="button">
+        <iconify-icon icon="lucide:clipboard-list" width="15"></iconify-icon>
+        <span data-i18n="tab_reports">เรื่องที่คนแจ้งเข้ามา</span>
+        <span id="activeCountBadge" class="count-badge">0</span>
+      </button>
+      <button id="tabGuideBtn" class="nav-tab" type="button">
+        <iconify-icon icon="lucide:book-open" width="15"></iconify-icon>
+        <span data-i18n="tab_guide">คู่มือใช้เว็บ</span>
+      </button>
+    </div>
+
+    <!-- หน้าแผนที่ -->
+    <section id="mapSection">
+      <div style="position:relative;">
+        <div id="map"></div>
+        <div class="map-basemap-control">
+          <button
+            id="basemapToggleBtn"
+            class="basemap-float-btn"
+            type="button"
+            title="เปลี่ยนแผนที่พื้นหลัง"
+            aria-label="เปลี่ยนแผนที่พื้นหลัง"
+          >
+            <iconify-icon icon="lucide:layers" width="18"></iconify-icon>
+          </button>
+
+          <div id="basemapPickerPanel" class="basemap-picker-panel">
+            <div class="basemap-panel-title">
+              <span data-i18n="basemap_title">แผนที่พื้นหลัง</span>
+              <iconify-icon icon="lucide:map" width="14"></iconify-icon>
+            </div>
+
+            <div class="basemap-grid-2">
+              <button class="basemap-option active" data-basemap="osm" type="button">
+                <img
+                  class="basemap-thumb"
+                  src="https://tile.openstreetmap.org/16/51687/30502.png"
+                  alt="OSM ปกติ"
+                />
+                <span class="basemap-name" data-i18n="basemap_osm_name">OSM ปกติ</span>
+                <span class="basemap-sub" data-i18n="basemap_osm_sub">แผนที่ถนนมาตรฐาน</span>
+              </button>
+
+              <button class="basemap-option" data-basemap="hybrid" type="button">
+                <img
+                  class="basemap-thumb"
+                  src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/16/30502/51687"
+                  alt="ดาวเทียม + ชื่อสถานที่"
+                />
+                <span class="basemap-name" data-i18n="basemap_hybrid_name">ดาวเทียม + ชื่อสถานที่</span>
+                <span class="basemap-sub">Esri Imagery + Reference</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- การ์ดค่าควันด้านล่างสุด: แสดงเฉพาะตอนกดที่หมุดค่าควัน -->
+        <div
+          id="mapFloatingSmokeCard"
+          style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:1200;border-radius:14px;overflow:hidden;border:1.5px solid #22c55e;box-shadow:0 8px 24px rgba(0,0,0,0.22);pointer-events:auto;"
+        >
+          <div style="background:#ffffff;padding:7px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #e5e7eb;">
+            <span id="floatSmokeDevice" style="font-size:12px;font-weight:800;color:#111827;">● ESP32_SAFEWALK_01</span>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span id="floatSmokeTime" style="font-size:11px;color:#6b7280;">-</span>
+              <button
+                id="floatSmokeCloseBtn"
+                type="button"
+                aria-label="ปิดการ์ด"
+                style="border:0;background:transparent;color:#6b7280;font-size:16px;font-weight:800;line-height:1;padding:0 2px;cursor:pointer;"
+              >×</button>
+            </div>
+          </div>
+          <div
+            id="floatSmokeBanner"
+            style="background:#dcfce7;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;"
+          >
+            <div
+              id="floatSmokeNumBox"
+              style="background:rgba(21,128,61,0.16);border-radius:9px;padding:6px 10px;text-align:center;min-width:58px;"
+            >
+              <div id="floatSmokeVal" style="font-size:20px;font-weight:900;line-height:1.1;color:#14532d;">0</div>
+              <div id="floatSmokeUnit" style="font-size:9px;font-weight:700;color:#14532d;opacity:0.85;margin-top:2px;">MQ-2</div>
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div id="floatSmokeStatus" style="font-size:16px;font-weight:800;color:#14532d;line-height:1.2;">ปกติ</div>
+              <div id="floatSmokeSub" style="font-size:11px;color:#14532d;opacity:0.85;margin-top:2px;">เขียว < 300 · เหลือง 300–399 · แดง ≥ 400</div>
+            </div>
+            <div id="floatSmokeFace" style="flex-shrink:0;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- หน้าเรื่องที่คนแจ้งเข้ามา -->
+    <section id="listSection" class="hidden">
+      <div
+        id="liveSensorCard"
+        style="margin-bottom:8px;border-radius:14px;overflow:hidden;border:1.5px solid #22c55e;box-shadow:0 4px 14px rgba(0,0,0,0.08);"
+      >
+        <div style="background:#ffffff;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #e5e7eb;">
+          <span style="font-size:12px;font-weight:800;color:#111827;display:inline-flex;align-items:center;gap:6px;">
+            <iconify-icon icon="lucide:radio" width="15"></iconify-icon>
+            <span data-i18n="live_sensor_title">ค่าเซนเซอร์สด (ESP32_SAFEWALK_01)</span>
+          </span>
+          <span id="liveSensorMeta" style="font-size:11px;color:#6b7280;" data-i18n="waiting_data">รอรับข้อมูล...</span>
+        </div>
+        <div
+          id="listSmokeBanner"
+          style="background:#dcfce7;padding:11px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;"
+        >
+          <div
+            id="listSmokeNumBox"
+            style="background:rgba(21,128,61,0.16);border-radius:9px;padding:6px 10px;text-align:center;min-width:60px;"
+          >
+            <div id="liveSmokeValue" style="font-size:20px;font-weight:900;line-height:1.1;color:#14532d;">--</div>
+            <div id="listSmokeUnit" style="font-size:9px;font-weight:700;color:#14532d;opacity:0.85;margin-top:2px;">MQ-2</div>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div id="liveSmokeLevelBadge" style="font-size:16px;font-weight:800;color:#14532d;line-height:1.2;">รอข้อมูล</div>
+            <div id="listSmokeSub" style="font-size:11px;color:#14532d;opacity:0.85;margin-top:2px;">🟢 ปกติ < 300 · 🟡 เฝ้าระวัง 300–399 · 🔴 เกินเกณฑ์ ≥ 400</div>
+          </div>
+          <div id="listSmokeFace" style="flex-shrink:0;"></div>
+        </div>
+      </div>
+
+      <!-- กล่องติดตามเรื่องที่แจ้งด้วยรหัส -->
+      <div class="hazard-card" style="margin-bottom:8px;">
+        <div class="card-title">
+          <iconify-icon icon="lucide:search" width="16"></iconify-icon>
+          <span data-i18n="track_title">ติดตามเรื่องที่แจ้งด้วยรหัส</span>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:8px;">
+          <input
+            id="trackCodeInput"
+            type="text"
+            data-i18n-placeholder="track_placeholder"
+            placeholder="กรอกรหัส เช่น RMUTK-33C526"
+            style="flex:1;background:var(--surface-2);color:var(--text);border:1.5px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px;font-family:inherit;text-transform:uppercase;"
+          />
+          <button
+            id="trackCodeBtn"
+            type="button"
+            style="background:var(--primary);color:#ffffff;border:1.5px solid var(--primary);border-radius:10px;padding:8px 14px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;"
+          >
+            <iconify-icon icon="lucide:search" width="14"></iconify-icon>
+            <span data-i18n="search_btn">ค้นหา</span>
+          </button>
+        </div>
+        <div
+          id="trackResultBox"
+          class="hidden"
+          style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);"
+        ></div>
+      </div>
+
+      <div class="summary-grid">
+        <button id="cardActiveStatus" class="summary-card" type="button">
+          <div id="statActiveNum" class="summary-num danger">0</div>
+          <div class="summary-label">
+            <iconify-icon icon="lucide:alert-circle" width="14"></iconify-icon>
+            <span data-i18n="status_active">กำลังดำเนินการ</span>
+          </div>
+        </button>
+        <button id="cardResolvedStatus" class="summary-card" type="button">
+          <div id="statResolvedNum" class="summary-num success">0</div>
+          <div class="summary-label">
+            <iconify-icon icon="lucide:check-circle-2" width="14"></iconify-icon>
+            <span data-i18n="status_resolved">แก้ไขแล้ว</span>
+          </div>
+        </button>
+      </div>
+
+      <div id="categoryFilterBar" class="filter-scroll">
+        <button class="cat-chip active" data-category="all" type="button">
+          <iconify-icon icon="lucide:layers" width="14"></iconify-icon>
+          <span data-i18n="cat_all">ทั้งหมด</span>
+        </button>
+        <button class="cat-chip" data-category="smoke" type="button">
+          <iconify-icon icon="lucide:cigarette" width="14"></iconify-icon>
+          <span data-i18n="cat_smoke">ควันบุหรี่</span>
+        </button>
+        <button class="cat-chip" data-category="dark" type="button">
+          <iconify-icon icon="lucide:lightbulb-off" width="14"></iconify-icon>
+          <span data-i18n="cat_dark">ไฟทางดับ</span>
+        </button>
+        <button class="cat-chip" data-category="block" type="button">
+          <iconify-icon icon="lucide:construction" width="14"></iconify-icon>
+          <span data-i18n="cat_block">กีดขวาง</span>
+        </button>
+        <button class="cat-chip" data-category="other" type="button">
+          <iconify-icon icon="lucide:alert-triangle" width="14"></iconify-icon>
+          <span data-i18n="cat_other">อื่นๆ</span>
+        </button>
+      </div>
+
+      <div id="activeFilterBanner" class="active-filter-banner">
+        <span id="activeFilterLabel">กำลังแสดง: ทั้งหมด</span>
+        <button id="resetFilterBtn" class="reset-link-btn" type="button" data-i18n="cat_all">แสดงทั้งหมด</button>
+      </div>
+
+      <div id="dbStatusNotice" class="hazard-card hidden"></div>
+
+      <!-- การ์ดพัดเลื่อนซ้าย-ขวา -->
+      <div id="fanCarouselSection" class="fan-section hidden">
+        <div class="fan-header">
+          <div class="fan-heading">
+            <iconify-icon icon="lucide:layers" width="15"></iconify-icon>
+            <span data-i18n="fan_heading">เลื่อนดูเรื่องที่แจ้ง (ใหม่ → เก่า)</span>
+          </div>
+          <span id="fanPositionLabel" class="fan-sub">1 / 1</span>
+        </div>
+        <div class="fan-stage-wrap">
+          <div id="fanDeck" class="fan-deck"></div>
+        </div>
+        <div id="fanControls" class="fan-controls">
+          <button id="fanPrevOlderBtn" class="fan-nav-btn" type="button" aria-label="เลื่อนซ้าย">
+            <iconify-icon icon="lucide:chevron-left" width="18"></iconify-icon>
+          </button>
+          <div id="fanDots" class="fan-dots"></div>
+          <button id="fanNextNewerBtn" class="fan-nav-btn" type="button" aria-label="เลื่อนขวา">
+            <iconify-icon icon="lucide:chevron-right" width="18"></iconify-icon>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- หน้าคู่มือใช้เว็บ -->
+    <section id="guideSection" class="hidden">
+      <div class="hazard-card">
+        <div class="card-title">
+          <iconify-icon icon="lucide:message-circle" width="17"></iconify-icon>
+          <span data-i18n="guide_line_title">แจ้งเหตุจุดเสี่ยงใน มทร.กรุงเทพ ผ่าน LINE</span>
+        </div>
+        <p style="margin:8px 0 0;font-size:13px;color:var(--muted);" data-i18n="guide_line_desc">
+          สามารถแจ้งจุดเสี่ยงบนทางเดินในมหาวิทยาลัยผ่าน LINE Official Account ได้ทันที พร้อมรับรหัสติดตามสถานะบนหน้าเว็บ
+        </p>
+        <div class="line-guide-box">
+          <div>
+            <div class="card-sub" data-i18n="guide_line_id_label">LINE ID สำหรับแจ้งเหตุ</div>
+            <div class="line-id-text">@970rwiqv</div>
+          </div>
+          <a
+            class="line-add-btn"
+            href="https://line.me/R/ti/p/@970rwiqv"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <iconify-icon icon="lucide:user-plus" width="15"></iconify-icon>
+            <span data-i18n="guide_line_add">แอดไลน์ @970rwiqv</span>
+          </a>
+        </div>
+        <p style="margin:10px 0 0;font-size:13px;color:var(--muted);" data-i18n="guide_line_steps">
+          วิธีแจ้งเหตุ: แอดไลน์ @970rwiqv → กดหรือพิมพ์ แจ้งเหตุ → แนบรูปภาพ (หรือกดข้าม) → เลือกหมวดหมู่ → ส่งตำแหน่งที่ตั้ง → รอรับรหัสอ้างอิงเพื่อดูหมุดบนแผนที่
+        </p>
+      </div>
+
+      <div class="hazard-card">
+        <div class="card-title">
+          <iconify-icon icon="lucide:map" width="17"></iconify-icon>
+          <span data-i18n="guide_map_title">วิธีใช้งานหน้าแผนที่และรายการ</span>
+        </div>
+
+        <!-- กล่องสีค่าควัน 3 ระดับ -->
+        <div style="margin-top:10px;font-size:12px;font-weight:700;color:var(--text);" data-i18n="smoke_tier_title">
+          ระดับสีค่าควันจากเซนเซอร์
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px;">
+          <div style="background:rgba(22,163,74,0.22);border:1.5px solid #15803d;border-radius:10px;padding:8px 6px;text-align:center;">
+            <div style="color:#15803d;font-weight:800;font-size:13px;" data-i18n="smoke_green_label">🟢 เขียว</div>
+            <div style="color:#15803d;font-weight:800;font-size:12px;">0 – 299</div>
+            <div style="color:var(--text);font-size:11px;margin-top:2px;" data-i18n="smoke_green_sub">ปกติ</div>
+          </div>
+
+          <div style="background:rgba(217,119,6,0.18);border:1.5px solid #b45309;border-radius:10px;padding:8px 6px;text-align:center;">
+            <div style="color:#b45309;font-weight:800;font-size:13px;" data-i18n="smoke_yellow_label">🟡 เหลือง</div>
+            <div style="color:#b45309;font-weight:800;font-size:12px;">300 – 399</div>
+            <div style="color:var(--text);font-size:11px;margin-top:2px;" data-i18n="smoke_yellow_sub">เฝ้าระวัง</div>
+          </div>
+
+          <div style="background:rgba(220,38,38,0.18);border:1.5px solid #b91c1c;border-radius:10px;padding:8px 6px;text-align:center;">
+            <div style="color:#b91c1c;font-weight:800;font-size:13px;" data-i18n="smoke_red_label">🔴 แดง</div>
+            <div style="color:#b91c1c;font-weight:800;font-size:12px;" data-i18n="smoke_red_range">400 ขึ้นไป</div>
+            <div style="color:var(--text);font-size:11px;margin-top:2px;" data-i18n="smoke_red_sub">เกินเกณฑ์</div>
+          </div>
+        </div>
+
+        <!-- กล่องป้ายสีหมุดบนแผนที่ -->
+        <div style="margin-top:12px;font-size:12px;font-weight:700;color:var(--text);" data-i18n="pin_legend_title">
+          ความหมายหมุดบนแผนที่
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+          <span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(220,38,38,0.18);color:#991b1b;border:1px solid #b91c1c;" data-i18n="pin_red_desc">
+            ● หมุดสีแดง: กำลังดำเนินการ
+          </span>
+          <span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(22,163,74,0.22);color:#14532d;border:1px solid #15803d;" data-i18n="pin_green_desc">
+            ● หมุดสีเขียว: แก้ไขแล้ว
+          </span>
+          <span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(37,99,235,0.18);color:#1e3a8a;border:1px solid #1d4ed8;" data-i18n="pin_blue_desc">
+            ● จุดสีน้ำเงิน: ตำแหน่งของคุณ
+          </span>
+        </div>
+
+        <p style="margin:10px 0 0;font-size:12.5px;color:var(--muted);line-height:1.55;" data-i18n="guide_map_tip">
+          กดที่หมุดบนแผนที่เพื่อดูเวลาที่แจ้ง โหวตสถานะ หรือกดที่รูปภาพเพื่อขยายดูเต็มจอได้
+        </p>
+      </div>
+
+      <div class="hazard-card">
+        <div class="card-title" style="color:var(--danger);">
+          <iconify-icon icon="lucide:phone-call" width="17"></iconify-icon>
+          <span data-i18n="guide_emergency_title">เบอร์สายด่วนกรณีฉุกเฉิน</span>
+        </div>
+        <div class="emergency-grid">
+          <a class="emergency-chip" href="tel:191">
+            <strong>191</strong>
+            <span data-i18n="em_191">เหตุด่วนเหตุร้าย</span>
+          </a>
+          <a class="emergency-chip" href="tel:1669">
+            <strong>1669</strong>
+            <span data-i18n="em_1669">เจ็บป่วยฉุกเฉิน</span>
+          </a>
+          <a class="emergency-chip" href="tel:199">
+            <strong>199</strong>
+            <span data-i18n="em_199">ดับเพลิง / กู้ภัย</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- หน้าต่างขยายรูปภาพเต็มจอ -->
+  <div id="imageLightbox" class="lightbox-overlay">
+    <button id="lightboxCloseBtn" type="button" class="lightbox-close" aria-label="ปิดรูปภาพ">×</button>
+    <img id="lightboxImg" src="" alt="รูปภาพขยายเต็มจอ" />
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/smoke-map.js"></script>
+  <script src="js/map-votes.js"></script>
+  <script src="js/list-tracker.js"></script>
+  <script>
+    (function () {
+      const DEVICE_ID = "ESP32_SAFEWALK_01";
+      let latestSensorRow = null;
+
+      function getCurrentLang() {
+        if (window.SafeWalkI18n && typeof window.SafeWalkI18n.getLang === "function") {
+          return window.SafeWalkI18n.getLang();
+        }
+        const attr = (document.documentElement.lang || "th").toLowerCase();
+        return ["th", "en", "zh"].includes(attr) ? attr : "th";
+      }
+
+      const SMOKE_I18N = {
+        th: {
+          unknownStatus: "รอข้อมูล",
+          unknownSub: "กำลังเชื่อมต่อเซนเซอร์...",
+          redStatus: "เกินเกณฑ์",
+          redSub: "แดง • เกินเกณฑ์ (≥ 400)",
+          yellowStatus: "เฝ้าระวัง",
+          yellowSub: "เหลือง • เฝ้าระวัง (300–399)",
+          greenStatus: "ปกติ",
+          greenSub: "เขียว • ปกติ (< 300)",
+          updatedPrefix: "อัปเดต",
+          locale: "th-TH"
+        },
+        en: {
+          unknownStatus: "Waiting",
+          unknownSub: "Connecting to sensor...",
+          redStatus: "Above Threshold",
+          redSub: "Red • Above Threshold (≥ 400)",
+          yellowStatus: "Warning",
+          yellowSub: "Yellow • Warning (300–399)",
+          greenStatus: "Normal",
+          greenSub: "Green • Normal (< 300)",
+          updatedPrefix: "Updated",
+          locale: "en-US"
+        },
+        zh: {
+          unknownStatus: "等待数据",
+          unknownSub: "正在连接传感器...",
+          redStatus: "超出阈值",
+          redSub: "红色 • 超出阈值 (≥ 400)",
+          yellowStatus: "预警",
+          yellowSub: "黄色 • 预警 (300–399)",
+          greenStatus: "正常",
+          greenSub: "绿色 • 正常 (< 300)",
+          updatedPrefix: "更新于",
+          locale: "zh-CN"
+        }
+      };
+
+      function getStyleBySmoke(rawVal) {
+        const lang = getCurrentLang();
+        const dict = SMOKE_I18N[lang] || SMOKE_I18N.th;
+        const val = Number(rawVal);
+
+        if (rawVal === null || rawVal === undefined || Number.isNaN(val)) {
+          return {
+            valText: "--",
+            border: "#9ca3af",
+            bg: "#f3f4f6",
+            boxBg: "rgba(107,114,128,0.16)",
+            accent: "#374151",
+            status: dict.unknownStatus,
+            sub: dict.unknownSub,
+            face: `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#374151" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01"/><line x1="9" y1="15.5" x2="15" y2="15.5"/></svg>`
+          };
+        }
+        if (val >= 400) {
+          return {
+            valText: String(val),
+            border: "#ef4444",
+            bg: "#fee2e2",
+            boxBg: "rgba(220,38,38,0.16)",
+            accent: "#991b1b",
+            status: dict.redStatus,
+            sub: dict.redSub,
+            face: `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#991b1b" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01"/><path d="M8.5 16c1-1.5 2.3-2 3.5-2s2.5.5 3.5 2"/></svg>`
+          };
+        }
+        if (val >= 300) {
+          return {
+            valText: String(val),
+            border: "#eab308",
+            bg: "#facc15",
+            boxBg: "rgba(161,98,7,0.16)",
+            accent: "#713f12",
+            status: dict.yellowStatus,
+            sub: dict.yellowSub,
+            face: `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#713f12" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01"/><line x1="9" y1="15.5" x2="15" y2="15.5"/></svg>`
+          };
+        }
+        return {
+          valText: String(val),
+          border: "#22c55e",
+          bg: "#dcfce7",
+          boxBg: "rgba(21,128,61,0.16)",
+          accent: "#14532d",
+          status: dict.greenStatus,
+          sub: dict.greenSub,
+          face: `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01"/><path d="M8.5 14.5c1 1.5 2.3 2 3.5 2s2.5-.5 3.5-2"/></svg>`
+        };
+      }
+
+      window.hideBottomSmokeCard = function () {
+        const card = document.getElementById("mapFloatingSmokeCard");
+        if (card) card.style.display = "none";
+      };
+
+      window.showBottomSmokeCard = function (row) {
+        const card = document.getElementById("mapFloatingSmokeCard");
+        if (!card || !row) return;
+
+        const lang = getCurrentLang();
+        const dict = SMOKE_I18N[lang] || SMOKE_I18N.th;
+        const st = getStyleBySmoke(row.smoke_value);
+
+        card.style.borderColor = st.border;
+        document.getElementById("floatSmokeDevice").textContent = `● ${row.device_id || DEVICE_ID}`;
+        document.getElementById("floatSmokeBanner").style.background = st.bg;
+        document.getElementById("floatSmokeNumBox").style.background = st.boxBg;
+
+        const fVal = document.getElementById("floatSmokeVal");
+        fVal.textContent = st.valText;
+        fVal.style.color = st.accent;
+        document.getElementById("floatSmokeUnit").style.color = st.accent;
+
+        const fStatus = document.getElementById("floatSmokeStatus");
+        fStatus.textContent = st.status;
+        fStatus.style.color = st.accent;
+
+        const fSub = document.getElementById("floatSmokeSub");
+        fSub.textContent = st.sub;
+        fSub.style.color = st.accent;
+
+        document.getElementById("floatSmokeFace").innerHTML = st.face;
+
+        const timeLabel =
+          row.time_text ||
+          (row.created_at
+            ? new Date(row.created_at).toLocaleTimeString(dict.locale, {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit"
+              })
+            : "-");
+        document.getElementById("floatSmokeTime").textContent = timeLabel;
+        card.style.display = "block";
+      };
+
+      function applyListSmokeCardUI(row) {
+        const lang = getCurrentLang();
+        const dict = SMOKE_I18N[lang] || SMOKE_I18N.th;
+        const st = getStyleBySmoke(row ? row.smoke_value : null);
+
+        const timeStr = row && row.created_at
+          ? new Date(row.created_at).toLocaleTimeString(dict.locale, {
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit"
+            })
+          : null;
+
+        const listCard = document.getElementById("liveSensorCard");
+        if (!listCard) return;
+
+        listCard.style.borderColor = st.border;
+        document.getElementById("listSmokeBanner").style.background = st.bg;
+        document.getElementById("listSmokeNumBox").style.background = st.boxBg;
+
+        const lVal = document.getElementById("liveSmokeValue");
+        lVal.textContent = st.valText;
+        lVal.style.color = st.accent;
+        document.getElementById("listSmokeUnit").style.color = st.accent;
+
+        const lBadge = document.getElementById("liveSmokeLevelBadge");
+        lBadge.textContent = st.status;
+        lBadge.style.color = st.accent;
+
+        const lSub = document.getElementById("listSmokeSub");
+        lSub.textContent = st.sub;
+        lSub.style.color = st.accent;
+
+        document.getElementById("listSmokeFace").innerHTML = st.face;
+        const metaEl = document.getElementById("liveSensorMeta");
+        if (metaEl && timeStr) {
+          metaEl.textContent = `${dict.updatedPrefix} ${timeStr}`;
+        }
+      }
+
+      window.addEventListener("safewalk:langchange", () => {
+        applyListSmokeCardUI(latestSensorRow);
+        const floatCard = document.getElementById("mapFloatingSmokeCard");
+        if (floatCard && floatCard.style.display !== "none" && latestSensorRow) {
+          window.showBottomSmokeCard(latestSensorRow);
+        }
+      });
+
+      document.getElementById("floatSmokeCloseBtn")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        window.hideBottomSmokeCard();
+      });
+
+      document.addEventListener("click", (e) => {
+        const card = document.getElementById("mapFloatingSmokeCard");
+        if (!card || card.style.display === "none") return;
+        if (!card.contains(e.target) && !e.target.closest(".safewalk-sensor-pin")) {
+          window.hideBottomSmokeCard();
+        }
+      });
+
+      async function initListSmokeCard() {
+        applyListSmokeCardUI(null);
+        const sb =
+          (typeof sbClient !== "undefined" && sbClient) ||
+          window.sbClient ||
+          window.supabaseClient ||
+          window.sb ||
+          (window.supabase && typeof window.supabase.from === "function" ? window.supabase : null);
+        if (!sb) return;
+
+        try {
+          const { data } = await sb
+            .from("sensor_readings")
+            .select("*")
+            .eq("device_id", DEVICE_ID)
+            .order("id", { ascending: false })
+            .limit(1);
+
+          if (data && data.length > 0) {
+            latestSensorRow = data[0];
+            applyListSmokeCardUI(latestSensorRow);
+          }
+
+          if (typeof sb.channel === "function") {
+            sb.channel("safewalk-list-smoke-card")
+              .on(
+                "postgres_changes",
+                { event: "INSERT", schema: "public", table: "sensor_readings" },
+                (payload) => {
+                  if (payload && payload.new) {
+                    latestSensorRow = payload.new;
+                    applyListSmokeCardUI(latestSensorRow);
+                  }
+                }
+              )
+              .subscribe();
+          }
+        } catch (e) {
+          console.error("initListSmokeCard error:", e);
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", () => setTimeout(initListSmokeCard, 600));
+      } else {
+        setTimeout(initListSmokeCard, 600);
+      }
+    })();
+  </script>
+</body>
+</html>
