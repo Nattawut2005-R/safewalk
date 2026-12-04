@@ -305,6 +305,204 @@ def build_report_success_flex(
     }
 
 
+def build_tracking_status_flex(
+    matched_id: str,
+    cat_label: str,
+    created_th: str,
+    desc: str,
+    is_resolved: bool,
+    res_votes: int,
+    unres_votes: int,
+    map_url: str,
+) -> dict:
+    if is_resolved:
+        pill_text = "ขั้นที่ 3: แก้ไขเรียบร้อยแล้ว"
+        pill_bg = "#DCFCE7"
+        pill_color = "#15803D"
+        step3_bg = "#16A34A"
+        step3_icon = "✓"
+        step3_title_color = "#111827"
+        step3_sub = "เรื่องแจ้งได้รับการแก้ไขเรียบร้อยแล้ว"
+    else:
+        pill_text = "ขั้นที่ 2: กำลังดำเนินการ"
+        pill_bg = "#FEF3C7"
+        pill_color = "#B45309"
+        step3_bg = "#D1D5DB"
+        step3_icon = "3"
+        step3_title_color = "#9CA3AF"
+        step3_sub = "รอการยืนยันหรือโหวตว่าแก้ไขแล้ว"
+
+    def step_block(
+        circle_bg: str,
+        icon_char: str,
+        title_str: str,
+        title_col: str,
+        sub_str: str,
+    ) -> dict:
+        return {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "md",
+            "margin": "lg",
+            "contents": [
+                {
+                    "type": "box",
+                    "layout": "vertical",
+                    "width": "24px",
+                    "height": "24px",
+                    "cornerRadius": "12px",
+                    "backgroundColor": circle_bg,
+                    "justifyContent": "center",
+                    "alignItems": "center",
+                    "contents": [
+                        {
+                            "type": "text",
+                            "text": icon_char,
+                            "color": "#FFFFFF",
+                            "size": "xs",
+                            "weight": "bold",
+                            "align": "center",
+                        }
+                    ],
+                },
+                {
+                    "type": "box",
+                    "layout": "vertical",
+                    "flex": 1,
+                    "spacing": "xs",
+                    "contents": [
+                        {
+                            "type": "text",
+                            "text": title_str,
+                            "color": title_col,
+                            "size": "sm",
+                            "weight": "bold",
+                            "wrap": True,
+                        },
+                        {
+                            "type": "text",
+                            "text": sub_str,
+                            "color": "#6B7280",
+                            "size": "xs",
+                            "wrap": True,
+                        },
+                    ],
+                },
+            ],
+        }
+
+    return {
+        "type": "flex",
+        "altText": f"ติดตามเรื่อง {matched_id} · {pill_text}",
+        "contents": {
+            "type": "bubble",
+            "styles": {
+                "body": {"backgroundColor": "#FFFFFF"},
+                "footer": {"backgroundColor": "#FFFFFF"},
+            },
+            "body": {
+                "type": "box",
+                "layout": "vertical",
+                "paddingAll": "18px",
+                "spacing": "xs",
+                "contents": [
+                    {
+                        "type": "text",
+                        "text": f"รหัส {matched_id} · {cat_label}",
+                        "color": "#111827",
+                        "weight": "bold",
+                        "size": "md",
+                        "wrap": True,
+                    },
+                    {
+                        "type": "box",
+                        "layout": "horizontal",
+                        "margin": "sm",
+                        "contents": [
+                            {
+                                "type": "box",
+                                "layout": "vertical",
+                                "backgroundColor": pill_bg,
+                                "cornerRadius": "99px",
+                                "paddingTop": "4px",
+                                "paddingBottom": "4px",
+                                "paddingStart": "10px",
+                                "paddingEnd": "10px",
+                                "contents": [
+                                    {
+                                        "type": "text",
+                                        "text": pill_text,
+                                        "color": pill_color,
+                                        "size": "xs",
+                                        "weight": "bold",
+                                    }
+                                ],
+                            }
+                        ],
+                    },
+                    step_block(
+                        circle_bg="#16A34A",
+                        icon_char="✓",
+                        title_str="ขั้นที่ 1: รับเรื่องเข้าระบบแล้ว",
+                        title_col="#111827",
+                        sub_str=f"แจ้งเวลา {created_th} · {desc}",
+                    ),
+                    step_block(
+                        circle_bg="#16A34A",
+                        icon_char="✓" if is_resolved else "2",
+                        title_str="ขั้นที่ 2: กำลังดำเนินการ / ตรวจสอบพื้นที่",
+                        title_col="#15803D" if not is_resolved else "#111827",
+                        sub_str=f"ผลโหวตจากผู้ใช้งาน: แก้ไขแล้ว {res_votes} · ยังไม่แก้ไข {unres_votes}",
+                    ),
+                    step_block(
+                        circle_bg=step3_bg,
+                        icon_char=step3_icon,
+                        title_str="ขั้นที่ 3: แก้ไขเรียบร้อยแล้ว",
+                        title_col=step3_title_color,
+                        sub_str=step3_sub,
+                    ),
+                ],
+            },
+            "footer": {
+                "type": "box",
+                "layout": "vertical",
+                "paddingTop": "4px",
+                "paddingBottom": "16px",
+                "paddingStart": "18px",
+                "paddingEnd": "18px",
+                "contents": [
+                    {
+                        "type": "box",
+                        "layout": "vertical",
+                        "borderColor": "#16A34A",
+                        "borderWidth": "1px",
+                        "cornerRadius": "99px",
+                        "paddingTop": "8px",
+                        "paddingBottom": "8px",
+                        "justifyContent": "center",
+                        "alignItems": "center",
+                        "action": {
+                            "type": "uri",
+                            "label": "ดูตำแหน่งบนแผนที่",
+                            "uri": map_url,
+                        },
+                        "contents": [
+                            {
+                                "type": "text",
+                                "text": "📍 ดูตำแหน่งบนแผนที่",
+                                "color": "#15803D",
+                                "size": "sm",
+                                "weight": "bold",
+                                "align": "center",
+                            }
+                        ],
+                    }
+                ],
+            },
+        },
+    }
+
+
 def qr_photo() -> list[dict]:
     return [
         {"type": "action", "action": {"type": "camera", "label": "ถ่ายรูป"}},
@@ -349,18 +547,20 @@ def qr_smoke_check() -> list[dict]:
     ]
 
 
-def build_tracking_status_text(raw_code: str) -> str:
+def build_tracking_status_reply(raw_code: str) -> tuple[dict, str]:
     code = raw_code.strip()
     if not supabase:
-        return "⚠️ ยังไม่ได้ตั้งค่าการเชื่อมต่อฐานข้อมูลครับ"
+        msg = "⚠️ ยังไม่ได้ตั้งค่าการเชื่อมต่อฐานข้อมูลครับ"
+        return {"type": "text", "text": msg}, msg
 
     res = supabase.table("hazards").select("*").ilike("id", code).execute()
     rows = res.data or []
     if not rows:
-        return (
+        msg = (
             f"❌ ไม่พบข้อมูลรหัส {code.upper()} ในระบบครับ\n"
             "กรุณาตรวจสอบตัวอักษรและตัวเลขอีกครั้ง (เช่น RMUTK-33C526)"
         )
+        return {"type": "text", "text": msg}, msg
 
     item = rows[0]
     matched_id = str(item.get("id") or code.upper())
@@ -371,31 +571,26 @@ def build_tracking_status_text(raw_code: str) -> str:
     unres_votes = int(item.get("unresolved_votes") or 0)
     created_th = format_th_datetime(item.get("created_at"))
     desc = item.get("description") or "-"
+    map_link = f"{WEB_APP_URL}/?id={matched_id}"
 
-    step_1 = f"✅ ขั้นที่ 1: รับเรื่องเข้าระบบแล้ว ({created_th})"
-    if is_resolved:
-        step_2 = "✅ ขั้นที่ 2: ตรวจสอบและดำเนินการเรียบร้อย"
-        step_3 = "✅ ขั้นที่ 3: แก้ไขเรียบร้อยแล้ว (ขั้นปัจจุบัน)"
-        current_stage_label = "ขั้นที่ 3 · แก้ไขแล้ว"
-    else:
-        step_2 = (
-            f"⏳ ขั้นที่ 2: กำลังดำเนินการ (ขั้นปัจจุบัน)\n"
-            f"   ผลโหวตบนเว็บ: แก้ไขแล้ว {res_votes} · ยังไม่แก้ไข {unres_votes}"
-        )
-        step_3 = "⚪ ขั้นที่ 3: รอการยืนยันแก้ไขเสร็จสิ้น"
-        current_stage_label = "ขั้นที่ 2 · กำลังดำเนินการ"
-
-    return (
-        f"📋 สถานะเรื่องแจ้ง: {matched_id}\n"
-        f"สถานะล่าสุด: {current_stage_label}\n"
-        f"หมวดหมู่: {cat_label}\n"
-        f"รายละเอียด: {desc}\n\n"
-        f"{step_1}\n"
-        f"{step_2}\n"
-        f"{step_3}\n\n"
-        f"🗺️ ดูบนแผนที่เว็บ:\n"
-        f"{WEB_APP_URL}/?id={matched_id}"
+    flex_msg = build_tracking_status_flex(
+        matched_id=matched_id,
+        cat_label=cat_label,
+        created_th=created_th,
+        desc=desc,
+        is_resolved=is_resolved,
+        res_votes=res_votes,
+        unres_votes=unres_votes,
+        map_url=map_link,
     )
+    fallback_txt = (
+        f"รหัส {matched_id} · {cat_label}\n"
+        f"สถานะ: {'ขั้นที่ 3: แก้ไขเรียบร้อยแล้ว' if is_resolved else 'ขั้นที่ 2: กำลังดำเนินการ'}\n"
+        f"แจ้งเวลา {created_th} · {desc}\n"
+        f"ผลโหวต: แก้ไขแล้ว {res_votes} · ยังไม่แก้ไข {unres_votes}\n"
+        f"ดูตำแหน่งบนแผนที่: {map_link}"
+    )
+    return flex_msg, fallback_txt
 
 
 def upload_line_image_to_r2(message_id: str) -> str:
@@ -624,6 +819,117 @@ def build_smoke_status_flex(
     }
 
 
+def build_smoke_alert_flex(
+    device_id: str,
+    val: float,
+    lat,
+    lng,
+    updated_at: str,
+    map_url: str,
+) -> dict:
+    # แยกการ์ดแจ้งเตือนควันสูงให้ต่างจากตอนกด "เช็กควัน" ปกติ
+    return {
+        "type": "flex",
+        "altText": f"แจ้งเตือนควันเกินเกณฑ์: {val:g} ({device_id})",
+        "contents": {
+            "type": "bubble",
+            "styles": {
+                "header": {"backgroundColor": "#991B1B"},
+                "body": {"backgroundColor": "#FFF5F5"},
+                "footer": {"backgroundColor": "#FFFFFF"},
+            },
+            "header": {
+                "type": "box",
+                "layout": "vertical",
+                "paddingAll": "14px",
+                "contents": [
+                    {
+                        "type": "text",
+                        "text": "แจ้งเตือนตรวจพบควันเกินเกณฑ์",
+                        "color": "#FFFFFF",
+                        "weight": "bold",
+                        "size": "md",
+                    },
+                    {
+                        "type": "text",
+                        "text": f"อุปกรณ์ {device_id} · เกณฑ์ >= {ALERT_THRESHOLD:g}",
+                        "color": "#FECACA",
+                        "size": "xs",
+                        "margin": "xs",
+                    },
+                ],
+            },
+            "body": {
+                "type": "box",
+                "layout": "vertical",
+                "paddingAll": "16px",
+                "spacing": "sm",
+                "contents": [
+                    {
+                        "type": "text",
+                        "text": f"ค่าควัน {val:g}",
+                        "color": "#DC2626",
+                        "weight": "bold",
+                        "size": "xxl",
+                    },
+                    {
+                        "type": "text",
+                        "text": f"เวลาตรวจพบ: {updated_at}",
+                        "color": "#6B7280",
+                        "size": "xs",
+                    },
+                    {
+                        "type": "separator",
+                        "margin": "md",
+                        "color": "#FECACA",
+                    },
+                    {
+                        "type": "box",
+                        "layout": "horizontal",
+                        "margin": "md",
+                        "contents": [
+                            {
+                                "type": "text",
+                                "text": "พิกัดเซนเซอร์",
+                                "color": "#6B7280",
+                                "size": "sm",
+                                "flex": 4,
+                            },
+                            {
+                                "type": "text",
+                                "text": f"{lat}, {lng}",
+                                "color": "#111827",
+                                "size": "sm",
+                                "align": "end",
+                                "wrap": True,
+                                "flex": 6,
+                            },
+                        ],
+                    },
+                ],
+            },
+            "footer": {
+                "type": "box",
+                "layout": "vertical",
+                "paddingAll": "10px",
+                "contents": [
+                    {
+                        "type": "button",
+                        "style": "primary",
+                        "color": "#DC2626",
+                        "height": "sm",
+                        "action": {
+                            "type": "uri",
+                            "label": "ดูจุดเสี่ยงบนแผนที่ SafeWalk",
+                            "uri": map_url,
+                        },
+                    }
+                ],
+            },
+        },
+    }
+
+
 def _fetch_latest_sensor_row(device_id: str) -> dict | None:
     if not supabase:
         return None
@@ -739,9 +1045,14 @@ def process_event(event: dict) -> None:
     if step == "tracking":
         if msg_type == "text":
             code_text = (msg.get("text") or "").strip()
-            reply_text = build_tracking_status_text(code_text)
+            status_msg, fallback_txt = build_tracking_status_reply(code_text)
             sessions[user_id] = new_session()
-            send_line_message(reply_token, reply_text, quick_items=qr_restart())
+            send_line_messages(
+                reply_token,
+                [status_msg],
+                quick_items=qr_restart(),
+                fallback_text=fallback_txt,
+            )
             return
 
         send_line_message(
@@ -957,7 +1268,7 @@ def sensor_alert():
     lng = record.get("longitude", DEFAULT_LNG)
     updated_at = format_th_datetime(record.get("created_at"))
 
-    alert_flex = build_smoke_status_flex(
+    alert_flex = build_smoke_alert_flex(
         device_id=device_id,
         val=val,
         lat=lat,
@@ -966,7 +1277,7 @@ def sensor_alert():
         map_url=WEB_APP_URL,
     )
     fallback_txt = (
-        f"⚠️ แจ้งเตือนตรวจพบควันเกินเกณฑ์!\n"
+        f"🚨 แจ้งเตือนตรวจพบควันเกินเกณฑ์!\n"
         f"• อุปกรณ์: {device_id}\n"
         f"• ค่าควัน: {val:g} (เกณฑ์ {ALERT_THRESHOLD:g})\n"
         f"• พิกัด: {lat}, {lng}\n"
