@@ -17,6 +17,7 @@
   const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
   const SENSOR_ALERT_THRESHOLD = 400;
   const SENSOR_WARN_THRESHOLD = 300;
+  const DARK_THRESHOLD = 2500;
 
   const state = {
     allHazards: [],
@@ -352,37 +353,39 @@
       btn.classList.toggle("active", btn.dataset.basemap === currentBasemapKey);
     });
   }
-const RMUTK_BOUNDS = L.latLngBounds(
-  [13.7112, 100.5335], // ขอบล่างขยับขึ้นไม่ให้ไหลลงไปถึงถนนจันทน์
-  [13.7186, 100.5410]  // ขอบบนคลุมโซนอาคารเรียนและซอยนราธิวาสฯ 17
-);
 
-function initMap() {
-  const mapEl = document.getElementById("map");
-  if (!mapEl || !window.L) return;
+  const RMUTK_BOUNDS = L.latLngBounds(
+    [13.7112, 100.5335],
+    [13.7186, 100.5410]
+  );
 
-  mapInstance = L.map("map", {
-    minZoom: 16,
-    maxZoom: 19,
-    maxBounds: RMUTK_BOUNDS,
-    maxBoundsViscosity: 1.0,
-  });
-  mapInstance.fitBounds(RMUTK_BOUNDS, { padding: [8, 8] });
-  applyBasemap("osm");
+  function initMap() {
+    const mapEl = document.getElementById("map");
+    if (!mapEl || !window.L) return;
 
-  markerGroup = L.layerGroup().addTo(mapInstance);
-  mapInstance.on("popupopen", (e) => {
-    state.activePopupHazardId = e.popup?.options?.hazardId ?? null;
-  });
-  mapInstance.on("popupclose", (e) => {
-    if ((e.popup?.options?.hazardId ?? null) === state.activePopupHazardId) {
-      state.activePopupHazardId = null;
-    }
-  });
+    mapInstance = L.map("map", {
+      minZoom: 16,
+      maxZoom: 19,
+      maxBounds: RMUTK_BOUNDS,
+      maxBoundsViscosity: 1.0,
+    });
+    mapInstance.fitBounds(RMUTK_BOUNDS, { padding: [8, 8] });
+    applyBasemap("osm");
 
-  trackUserLocation();
-  initSensorMapPoints();
-}
+    markerGroup = L.layerGroup().addTo(mapInstance);
+    mapInstance.on("popupopen", (e) => {
+      state.activePopupHazardId = e.popup?.options?.hazardId ?? null;
+    });
+    mapInstance.on("popupclose", (e) => {
+      if ((e.popup?.options?.hazardId ?? null) === state.activePopupHazardId) {
+        state.activePopupHazardId = null;
+      }
+    });
+
+    trackUserLocation();
+    initSensorMapPoints();
+  }
+
   function invalidateMapSize() {
     if (mapInstance) {
       setTimeout(() => mapInstance.invalidateSize(), 120);
@@ -841,15 +844,63 @@ function initMap() {
     };
   }
 
-  function createSensorDotIcon(smokeVal) {
-    const val = Number(smokeVal ?? 0);
+  function isLdrDarkReached(row) {
+    if (!row) return false;
+    if (typeof row.is_dark === "boolean") {
+      return row.is_dark;
+    }
+    const rawLight = row.light_value;
+    if (rawLight === null || rawLight === undefined || Number.isNaN(Number(rawLight))) {
+      return false;
+    }
+    const threshold = Number(window.RMUTK_DARK_THRESHOLD ?? DARK_THRESHOLD);
+    return Number(rawLight) >= threshold;
+  }
+
+  function buildBulbSvg(isLit) {
+    if (isLit) {
+      return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;filter:drop-shadow(0 0 2px rgba(234,179,8,0.65));">
+        <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.6c.7.6 1.2 1.5 1.3 2.4h5c.1-.9.6-1.8 1.3-2.4A6 6 0 0 0 12 3z" fill="#facc15" stroke="#ca8a04" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+    }
+    return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;">
+      <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.6c.7.6 1.2 1.5 1.3 2.4h5c.1-.9.6-1.8 1.3-2.4A6 6 0 0 0 12 3z" fill="none" stroke="#9ca3af" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
+  function createSensorDotIcon(row) {
+    const val = Number(row?.smoke_value ?? 0);
     const st = getSmokeTierStyle(val);
+    const lit = isLdrDarkReached(row);
+    const bulbSvg = buildBulbSvg(lit);
+
+    let smokeContent = `<span>ปกติ</span>`;
+    let totalWidth = 82;
+
+    if (st.tierKey === "red") {
+      smokeContent = `<iconify-icon icon="lucide:cigarette" width="13"></iconify-icon><span>มีคนสูบบุหรี่</span>`;
+      totalWidth = 132;
+    } else if (st.tierKey === "yellow") {
+      smokeContent = `<span>เฝ้าระวัง</span>`;
+      totalWidth = 96;
+    }
+
+    const halfW = Math.round(totalWidth / 2);
 
     return L.divIcon({
       className: "safewalk-sensor-pin",
-      html: `<div style="min-width:34px;height:26px;padding:0 7px;border-radius:999px;background:${st.pinBg};color:#ffffff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:3px;border:2px solid #ffffff;box-shadow:0 2px 7px rgba(0,0,0,0.35);white-space:nowrap;"><span>${val}</span></div>`,
-      iconSize: [42, 26],
-      iconAnchor: [21, 13],
+      html: `
+        <div style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">
+          <div class="safewalk-smoke-part" style="height:26px;padding:0 9px;border-radius:999px;background:${st.pinBg};color:#ffffff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:2px solid #ffffff;box-shadow:0 2px 7px rgba(0,0,0,0.35);cursor:pointer;">
+            ${smokeContent}
+          </div>
+          <div class="safewalk-bulb-part" style="width:26px;height:26px;border-radius:50%;background:#ffffff;border:2px solid #e5e7eb;box-shadow:0 2px 6px rgba(0,0,0,0.28);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
+            ${bulbSvg}
+          </div>
+        </div>
+      `,
+      iconSize: [totalWidth, 26],
+      iconAnchor: [halfW, 13],
     });
   }
 
@@ -877,13 +928,14 @@ function initMap() {
 
       const smokeVal = Number(row.smoke_value ?? 0);
       const marker = L.marker([lat, lng], {
-        icon: createSensorDotIcon(smokeVal),
+        icon: createSensorDotIcon(row),
         zIndexOffset: 500,
       });
 
       marker.on("click", (ev) => {
         L.DomEvent.stopPropagation(ev);
-        if (typeof window.showBottomSmokeCard === "function") {
+        const clickedSmoke = ev.originalEvent?.target?.closest?.(".safewalk-smoke-part");
+        if (clickedSmoke && typeof window.showBottomSmokeCard === "function") {
           window.showBottomSmokeCard({
             ...row,
             smoke_value: smokeVal,
