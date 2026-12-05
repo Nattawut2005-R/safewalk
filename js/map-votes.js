@@ -868,42 +868,35 @@
     </svg>`;
   }
 
-  function createSensorDotIcon(row) {
+function createSensorDotIcon(row) {
     const val = Number(row?.smoke_value ?? 0);
     const st = getSmokeTierStyle(val);
     const lit = isLdrDarkReached(row);
     const bulbSvg = buildBulbSvg(lit);
 
-    let smokeContent = `<span>ปกติ</span>`;
-    let totalWidth = 82;
-
-    if (st.tierKey === "red") {
-      smokeContent = `<iconify-icon icon="lucide:cigarette" width="13"></iconify-icon><span>มีคนสูบบุหรี่</span>`;
-      totalWidth = 132;
-    } else if (st.tierKey === "yellow") {
-      smokeContent = `<span>เฝ้าระวัง</span>`;
-      totalWidth = 96;
-    }
-
-    const halfW = Math.round(totalWidth / 2);
+    const smokeIcon =
+      st.tierKey === "red"
+        ? "lucide:cigarette"
+        : st.tierKey === "yellow"
+        ? "lucide:alert-triangle"
+        : "lucide:check";
 
     return L.divIcon({
       className: "safewalk-sensor-pin",
       html: `
         <div style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">
-          <div class="safewalk-smoke-part" style="height:26px;padding:0 9px;border-radius:999px;background:${st.pinBg};color:#ffffff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:2px solid #ffffff;box-shadow:0 2px 7px rgba(0,0,0,0.35);cursor:pointer;">
-            ${smokeContent}
+          <div class="safewalk-smoke-part" style="width:26px;height:26px;border-radius:50%;background:${st.pinBg};color:#ffffff;display:inline-flex;align-items:center;justify-content:center;border:2px solid #ffffff;box-shadow:0 2px 7px rgba(0,0,0,0.35);cursor:pointer;flex-shrink:0;">
+            <iconify-icon icon="${smokeIcon}" width="14"></iconify-icon>
           </div>
           <div class="safewalk-bulb-part" style="width:26px;height:26px;border-radius:50%;background:#ffffff;border:2px solid #e5e7eb;box-shadow:0 2px 6px rgba(0,0,0,0.28);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
             ${bulbSvg}
           </div>
         </div>
       `,
-      iconSize: [totalWidth, 26],
-      iconAnchor: [halfW, 13],
+      iconSize: [56, 26],
+      iconAnchor: [28, 13],
     });
   }
-
   function renderSensorPointsOnMap(rows) {
     if (!mapInstance || !window.L) return;
     if (!sensorLayerGroup) {
